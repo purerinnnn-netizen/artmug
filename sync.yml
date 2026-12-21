@@ -1,0 +1,58 @@
+name: 드라이브 폴더 목록 갱신
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sync.yml']
+permissions:
+  contents: write
+concurrency: sync-folders
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 시트의 폴더 링크 읽기
+        run: |
+          python3 - <<'PY'
+          import csv, io, json, re, html, urllib.request, urllib.parse
+          SHEET = '1uollQ01Gf5P0ix5c7j7uIkeTrvDQPXa7v2BH-ro86Pg'
+          def get(u):
+              return urllib.request.urlopen(u, timeout=30).read().decode('utf-8')
+          rows = csv.reader(io.StringIO(get('https://docs.google.com/spreadsheets/d/' + SHEET + '/gviz/tq?tqx=out:csv&sheet=' + urllib.parse.quote('포트폴리오'))))
+          try:
+              old = json.load(open('folders.json'))
+          except Exception:
+              old = {}
+          new = {}
+          for row in rows:
+              m = re.search(r'/folders/([\w-]+)', row[1] if len(row) > 1 else '')
+              if not m:
+                  continue
+              fid = m.group(1)
+              try:
+                  page = get('https://drive.google.com/embeddedfolderview?id=' + fid)
+                  if 'flip-contents' not in page:
+                      raise ValueError('folder not public')
+                  found = re.findall(r'id="entry-([\w-]+)".*?class="flip-entry-title">(.*?)</div>', page, re.S)
+                  found = [(html.unescape(n), i) for i, n in found if re.search(r'\.(png|jpe?g|webp|gif|bmp|heic)$', n, re.I)]
+                  found.sort(key=lambda x: [int(p) if p.isdigit() else p.lower() for p in re.split(r'(\d+)', x[0])])
+                  new[fid] = [i for n, i in found]
+                  print(fid, len(found))
+              except Exception as e:
+                  print('읽기 실패', fid, e)
+                  if fid in old:
+                      new[fid] = old[fid]
+          json.dump(new, open('folders.json', 'w'))
+          PY
+      - name: 바뀐 경우에만 저장
+        run: |
+          git add folders.json
+          git diff --cached --quiet && exit 0
+          git config user.name github-actions
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git commit -m '폴더 목록 갱신'
+          git pull --rebase
+          git push

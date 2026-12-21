@@ -101,7 +101,9 @@ a.appendChild(el('i','pn-pin'));a.appendChild(el('span','pn-no',r[0]));a.appendC
 load('질의응답').then(function(rows){if(!rows.length)return;var box=document.querySelector('.pn-chat');box.innerHTML='';
 rows.forEach(function(r){var q=el('div','pn-q'),a=el('div','pn-a');q.appendChild(el('span','pn-av','Q'));q.appendChild(el('div','pn-bub',r[0]));a.appendChild(el('div','pn-bub',r[1]));a.appendChild(el('span','pn-av','A'));box.appendChild(q);box.appendChild(a)})}).catch(function(){});
 function drv(u){u=(u||'').trim();var m=u.match(/\/d\/([\w-]+)/)||u.match(/[?&]id=([\w-]+)/);return m?'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w2000':u}
-load('포트폴리오').then(function(rows){var g={},ord=[];rows.forEach(function(r){var c=(r[0]||'').trim(),u=drv(r[1]);if(!c||!u)return;if(!g[c]){g[c]=[];ord.push(c)}g[c].push(u)});
+var FOLDERS=fetch('https://raw.githubusercontent.com/purerinnnn-netizen/artmug/main/folders.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).catch(function(){return {}});
+load('포트폴리오').then(function(rows){return FOLDERS.then(function(list){var out=[];rows.forEach(function(r){var m=(r[1]||'').match(/\/folders\/([\w-]+)/);
+if(!m)out.push([r[0],drv(r[1])]);else (list[m[1]]||[]).forEach(function(id){out.push([r[0],'https://drive.google.com/thumbnail?id='+id+'&sz=w2000'])})});return out})}).then(function(rows){var g={},ord=[];rows.forEach(function(r){var c=(r[0]||'').trim(),u=r[1];if(!c||!u)return;if(!g[c]){g[c]=[];ord.push(c)}g[c].push(u)});
 if(ord.length){PORT.forEach(function(x){x[1]=g[x[0]]||[]});ord.forEach(function(c){if(!PORT.some(function(x){return x[0]==c}))PORT.push([c,g[c]])})}
 window.__portReload()}).catch(function(){window.__portReload()});
 load('추가옵션').then(function(rows){if(!rows.length)return;var grid=document.querySelector('.maydee-option-grid'),tpl=grid.querySelector('label>span').innerHTML;grid.innerHTML='';
